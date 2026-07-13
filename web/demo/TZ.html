@@ -1,0 +1,208 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PixelBoost</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%236366f1'/><text x='32' y='45' font-size='38' font-weight='700' font-family='-apple-system,sans-serif' fill='white' text-anchor='middle'>P</text></svg>"><style>
+:root{color-scheme:dark}
+body{font:15px/1.6 ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;background:#0b0e14;color:#e8ecf3;margin:0;padding:0 20px 56px}
+main{max-width:900px;margin:0 auto} a{color:#8ab4ff}
+.nav{max-width:900px;margin:0 auto;padding:18px 0 26px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#e8ecf3;text-decoration:none}
+.brand .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(120deg,#6366f1,#22d3ee);color:#fff;font-size:17px;font-weight:800}
+.nav-links{display:flex;gap:4px;flex-wrap:wrap}
+.nav-links a{color:#93a0b4;text-decoration:none;font-size:.88rem;padding:7px 12px;border-radius:999px}
+.nav-links a:hover{color:#e8ecf3;background:rgba(255,255,255,.06)}
+.nav-links a.on{color:#e8ecf3;background:rgba(255,255,255,.08)}
+h1,h2,h3{line-height:1.3} h2{margin-top:34px;border-bottom:1px solid rgba(255,255,255,.09);padding-bottom:6px}
+code{background:#12161f;padding:1px 6px;border-radius:6px;font-size:.9em}
+pre{background:#0a0d12;border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:12px;overflow-x:auto}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:12px 0}
+th,td{padding:6px 10px;border:1px solid rgba(255,255,255,.09);text-align:left;vertical-align:top}
+th{background:#12161f} blockquote{border-left:3px solid #6366f1;margin:0;padding:2px 14px;color:#93a0b4}
+</style></head><body><nav class="nav"><a class="brand" href="./"><span class="logo">P</span> PixelBoost</a><div class="nav-links"><a href="./">Демо</a><a href="quality_report.html">Отчёт о качестве</a><a href="TZ.html" class="on">Техзадание</a><a href="API.html">API</a></div></nav><main><h1>Техническое задание</h1>
+<h2>Система улучшения изображений в браузере на базе ML-модели</h2>
+<h2>1. Назначение</h2>
+<p>Разработать JavaScript-библиотеку <strong>PixelBoost</strong> для автоматического улучшения
+фотографий прямо в браузере пользователя. Нейросеть анализирует изображение и
+подбирает параметры коррекции <strong>яркости</strong>, <strong>контрастности</strong> и <strong>цветности</strong>.
+Затем быстрый вспомогательный алгоритм применяет эти параметры к полноразмерному
+изображению. Файлы не покидают устройство пользователя.</p>
+<h2>2. Требования</h2>
+<table>
+<thead>
+<tr>
+<th>№</th>
+<th>Требование</th>
+<th>Целевое значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Т1</td>
+<td>Работоспособность в массовых современных браузерах</td>
+<td>Семейства движков Chromium, Firefox и WebKit</td>
+</tr>
+<tr>
+<td>Т2</td>
+<td>Суммарный объём кода</td>
+<td>не более 10 МБ</td>
+</tr>
+<tr>
+<td>Т3</td>
+<td>Максимальный размер изображения</td>
+<td>до 15 Мпк</td>
+</tr>
+<tr>
+<td>Т4</td>
+<td>Максимальное время обработки</td>
+<td>не более 30 с</td>
+</tr>
+<tr>
+<td>Т5</td>
+<td>Среднее время обработки</td>
+<td>не более 5 с</td>
+</tr>
+<tr>
+<td>Т6</td>
+<td>Форматы входных изображений</td>
+<td>JPG, PNG, HEIC, BMP</td>
+</tr>
+<tr>
+<td>Т7</td>
+<td>Асинхронный режим</td>
+<td>обработка не блокирует интерфейс браузера</td>
+</tr>
+</tbody>
+</table>
+<h2>3. Как устроено решение</h2>
+<pre><code>Главный поток (страница)                    Web Worker (по одному на задачу)
+┌──────────────────────────┐               ┌────────────────────────────────────┐
+│ ImageEnhancer (фасад)    │  postMessage  │ 1. Декодирование (JPG/PNG/BMP —    │
+│  • очередь задач         │──────────────▶│    createImageBitmap; HEIC —       │
+│  • статусы, события      │◀──────────────│    libheif WASM, лениво)           │
+│  • пул воркеров          │   progress    │ 2. Миниатюра 224×224               │
+└──────────────────────────┘               │ 3. Инференс CNN → (b, c, s)        │
+                                           │ 4. Применение коррекции:           │
+                                           │    WebGL2 (тайлы) / CPU (чанки)    │
+                                           │ 5. Кодирование JPEG/PNG            │
+                                           └────────────────────────────────────┘
+</code></pre>
+<p>Главная идея: нейросеть подбирает параметры, а применяет их обычный алгоритм.
+Сеть смотрит только на миниатюру 224×224, поэтому стоимость анализа не зависит
+от размера фото. Полноразмерная коррекция — три поточечные операции на WebGL2
+или на CPU по частям.</p>
+<p>Если в браузере недоступны нужные возможности, библиотека сама переключается на
+запасной путь. Сначала полный worker-путь. Потом гибрид: декодирование в главном
+потоке, вычисления в воркере. В крайнем случае всё выполняется в главном потоке
+небольшими порциями, чтобы страница не зависала.</p>
+<h2>4. Операторы коррекции</h2>
+<p>Все вычисления идут в sRGB, значения каналов — от 0 до 1, альфа-канал не меняется.
+Яркость пикселя считается по формуле Rec.601. Параметры <code>b, c, s</code> лежат в
+диапазоне [1/3, 3]. Коррекция (1, 1, 1) не меняет изображение.</p>
+<pre><code>1. Яркость:       y₁ = b · x
+2. Контраст:      y₂ = μ + c · (y₁ − μ),   μ = clamp(b · μ₀, 0, 1)
+3. Насыщенность:  y₃ = Yₚ + s · (y₂ − Yₚ),  Yₚ — яркость пикселя
+4. Выход:         clamp(y₃, 0, 1)
+</code></pre>
+<p>Здесь <code>μ₀</code> — средняя яркость миниатюры. Сеть выдаёт три числа <code>t</code>, которые
+переводятся в параметры по формуле <code>p = exp(tanh(t) · ln 3)</code>. Реализации на
+PyTorch и JavaScript совпадают. Это проверяет автотест паритета: расхождение
+пикселей не больше 1/255.</p>
+<h2>5. ML-часть</h2>
+<ul>
+<li><strong>Модель.</strong> Компактная CNN на depthwise-separable свёртках плюс ветка
+  гистограммных признаков. Всего 217 723 параметра. Вход — миниатюра 224×224,
+  выход — три параметра коррекции.</li>
+<li><strong>Данные.</strong> DIV2K и отфильтрованный COCO для обучения, валидация на отложенной
+  части. Кадры уменьшаются до 512 px по большей стороне.</li>
+<li><strong>Обучение без ручной разметки.</strong> К хорошим фото применяются случайные
+  искажения: сдвиги яркости, контраста и насыщенности, гамма, цветовой сдвиг,
+  шум, JPEG-пережатие. Модель учится возвращать фото к исходному виду. Часть
+  примеров остаётся без искажений, чтобы модель не портила хорошие кадры.</li>
+<li><strong>Лосс.</strong> L1 между исправленным и исходным изображением. Градиент проходит
+  сквозь операторы коррекции из раздела 4. Оптимизатор — AdamW.</li>
+<li><strong>Экспорт.</strong> BatchNorm сворачивается в свёртки. Веса сохраняются в <code>model.bin</code>
+  (fp16), архитектура — в <code>model.json</code>. Инференс в браузере написан на
+  TypedArray без внешних ML-библиотек.</li>
+</ul>
+<h2>6. Программный интерфейс (API)</h2>
+<p>Библиотека поставляется как ESM, UMD (<code>window.PixelBoost</code>) и CJS.
+Главный класс — <code>ImageEnhancer</code>. Здесь краткая сводка, полное описание —
+в <code>docs/API.md</code>.</p>
+<h3>6.1 Методы</h3>
+<table>
+<thead>
+<tr>
+<th>Метод</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>createTask(source, options?) → string</code></td>
+<td>Постановка задачи. Принимает File, Blob, ArrayBuffer, Uint8Array, ImageData, ImageBitmap, HTMLImageElement, HTMLCanvasElement или URL-строку. Сразу возвращает идентификатор задачи.</td>
+</tr>
+<tr>
+<td><code>getStatus(taskId) → TaskSnapshot | undefined</code></td>
+<td>Статус задачи: <code>{ taskId, status, progress, stage, params?, error? }</code>.</td>
+</tr>
+<tr>
+<td><code>cancelTask(taskId) → boolean</code></td>
+<td>Прерывание задачи. Возвращает <code>true</code>, если задача существовала и была остановлена.</td>
+</tr>
+<tr>
+<td><code>getResult(taskId) → Promise&lt;EnhanceResult&gt;</code></td>
+<td>Готовое изображение: <code>{ taskId, blob, width, height, params, timings }</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Вспомогательные методы: <code>analyze</code> (только подбор параметров), <code>applyParams</code>
+(применение заданных параметров), <code>preload</code> (прогрев воркера и модели),
+<code>listTasks</code>, <code>releaseTask</code> (освобождение памяти задачи), <code>getDiagnostics</code>,
+<code>dispose</code>.</p>
+<h3>6.2 Событие</h3>
+<p>Событие <code>taskstatuschange</code> возникает при каждой смене статуса или прогресса.
+В <code>detail</code> лежат <code>taskId</code>, <code>status</code>, <code>progress</code> и <code>stage</code>.</p>
+<h3>6.3 Статусы</h3>
+<p><code>queued → decoding → analyzing → enhancing → encoding → done</code>.
+Терминальные статусы — <code>done</code>, <code>error</code> и <code>cancelled</code>. Прогресс растёт от 0 до 1.</p>
+<h2>7. Порядок работы</h2>
+<ol>
+<li><code>const id = enhancer.createTask(file)</code> — получение изображения через API.</li>
+<li>Подписка на <code>taskstatuschange</code> или опрос <code>getStatus(id)</code> — информирование о ходе.</li>
+<li><code>const { blob } = await enhancer.getResult(id)</code> — выгрузка готового изображения.</li>
+</ol>
+<h2>8. Нефункциональные требования</h2>
+<ul>
+<li><strong>Размер (Т2).</strong> В объём кода входит всё, что загружается клиенту: библиотека,
+  воркер, модель, HEIC-декодер и код демо. Образцы изображений не считаются.
+  Итог сборки — 1.79 МБ из допустимых 10 МБ.</li>
+<li><strong>Время (Т4, Т5).</strong> Замеряется полный цикл обработки на эталонном пуле в трёх
+  движках. Результаты приведены в разделе 9.</li>
+<li><strong>Память.</strong> Размеры входа проверяются до выделения больших буферов. Данные
+  передаются между потоками без копирования. WebGL работает тайлами, CPU — чанками.</li>
+<li><strong>Асинхронность (Т7).</strong> Тяжёлые стадии идут в Web Worker. Запасной CPU-путь
+  обрабатывает изображение по кусочкам и регулярно отдаёт управление странице.</li>
+<li><strong>Совместимость (Т1, Т6).</strong> JPG, PNG и BMP декодируются самим браузером,
+  EXIF-ориентация учитывается. HEIC в Safari декодируется нативно, в остальных
+  браузерах — через libheif (WASM, грузится только при необходимости).</li>
+</ul>
+<h2>9. Тестирование и результаты</h2>
+<p>Автотесты: паритет PyTorch ↔ JS, юнит-тесты задач и декодеров, Playwright e2e
+в Chromium, Firefox и WebKit на всех форматах.</p>
+<p>Эталонный пул: Kodak24, отложенные кадры DIV2K, кадр 15 Мпк и краевые случаи.
+Для каждого эталона создаются искажённые копии с зафиксированными параметрами.
+Качество меряется сравнением результата с исходным эталоном.</p>
+<p>Итог финального прогона (одинаковый во всех трёх движках):</p>
+<ul>
+<li>обработаны все 112 кейсов пула;</li>
+<li>72/72 целевых кейсов без ухудшения, 97% улучшены более чем на +0.5 дБ;</li>
+<li>средний прирост PSNR — +9.63 дБ, средний прирост SSIM — +0.135;</li>
+<li>среднее время — около 0.1 с, кадр 15 Мпк — около 0.5 с (на Apple M4 Max);</li>
+<li>сборка занимает 1.79 МБ из 10 МБ.</li>
+</ul>
+<p>Подробная таблица по всем кейсам — на странице «Отчёт о качестве».</p>
+<h2>10. Ограничения</h2>
+<ul>
+<li>Коррекция глобальная. Шумоподавление, резкость и ретушь в задачу не входят.</li>
+<li>HEIC декодируется в 8 бит на канал. Широкий цветовой охват приводится к sRGB.</li>
+<li>«Реальное время» понимается как фоновая обработка с живым прогрессом,
+  а не покадровая обработка видео.</li>
+</ul></main></body></html>

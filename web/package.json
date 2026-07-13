@@ -1,0 +1,49 @@
+{
+  "name": "pixelboost",
+  "version": "1.0.0",
+  "description": "Улучшение изображений в браузере: ML подбирает яркость/контраст/цветность, WebGL/CPU применяет",
+  "type": "module",
+  "main": "./dist/pixelboost.cjs",
+  "module": "./dist/pixelboost.esm.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/pixelboost.umd.js",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/pixelboost.esm.js",
+      "require": "./dist/pixelboost.cjs",
+      "default": "./dist/pixelboost.esm.js"
+    },
+    "./worker": "./dist/pixelboost.worker.js",
+    "./model.json": "./dist/model.json",
+    "./model.bin": "./dist/model.bin",
+    "./libheif.js": "./dist/libheif.js",
+    "./libheif.wasm": "./dist/libheif.wasm",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "test:unit": "node --test test/*.test.mjs",
+    "test:e2e": "playwright test",
+    "test:runtime": "npm run typecheck && npm run build && npm run test:unit && npm run test:e2e",
+    "e2e": "playwright test"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@types/node": "22.20.0",
+    "esbuild": "0.24.2",
+    "libheif-js": "1.19.8",
+    "typescript": "5.9.3"
+  }
+}

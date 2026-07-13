@@ -1,0 +1,18 @@
+{
+  "arch": "a",
+  "loss": "rel",
+  "steps": 2,
+  "batch_size": 4,
+  "grad_accum": 1,
+  "learning_rate": 0.0003,
+  "weight_decay": 0.0001,
+  "warmup_steps": 0,
+  "eval_every": 2,
+  "workers": 0,
+  "seed": 42,
+  "amp": "off",
+  "deterministic": true,
+  "prior": 0.02,
+  "p_clean": 0.1,
+  "tag": "cpu-smoke"
+}

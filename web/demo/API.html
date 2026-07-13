@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PixelBoost</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%236366f1'/><text x='32' y='45' font-size='38' font-weight='700' font-family='-apple-system,sans-serif' fill='white' text-anchor='middle'>P</text></svg>"><style>
+:root{color-scheme:dark}
+body{font:15px/1.6 ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;background:#0b0e14;color:#e8ecf3;margin:0;padding:0 20px 56px}
+main{max-width:900px;margin:0 auto} a{color:#8ab4ff}
+.nav{max-width:900px;margin:0 auto;padding:18px 0 26px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#e8ecf3;text-decoration:none}
+.brand .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(120deg,#6366f1,#22d3ee);color:#fff;font-size:17px;font-weight:800}
+.nav-links{display:flex;gap:4px;flex-wrap:wrap}
+.nav-links a{color:#93a0b4;text-decoration:none;font-size:.88rem;padding:7px 12px;border-radius:999px}
+.nav-links a:hover{color:#e8ecf3;background:rgba(255,255,255,.06)}
+.nav-links a.on{color:#e8ecf3;background:rgba(255,255,255,.08)}
+h1,h2,h3{line-height:1.3} h2{margin-top:34px;border-bottom:1px solid rgba(255,255,255,.09);padding-bottom:6px}
+code{background:#12161f;padding:1px 6px;border-radius:6px;font-size:.9em}
+pre{background:#0a0d12;border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:12px;overflow-x:auto}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:12px 0}
+th,td{padding:6px 10px;border:1px solid rgba(255,255,255,.09);text-align:left;vertical-align:top}
+th{background:#12161f} blockquote{border-left:3px solid #6366f1;margin:0;padding:2px 14px;color:#93a0b4}
+</style></head><body><nav class="nav"><a class="brand" href="./"><span class="logo">P</span> PixelBoost</a><div class="nav-links"><a href="./">Демо</a><a href="quality_report.html">Отчёт о качестве</a><a href="TZ.html">Техзадание</a><a href="API.html" class="on">API</a></div></nav><main><h1>Справочник API</h1>
+<p>Подключение через script-тег (UMD):</p>
+<pre><code class="language-html">&lt;script src=&quot;pixelboost.umd.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+  const enhancer = new PixelBoost.ImageEnhancer({ assetsBaseUrl: './' });
+&lt;/script&gt;
+</code></pre>
+<p>Подключение из npm (ESM):</p>
+<pre><code class="language-js">import { ImageEnhancer, CancelledError } from 'pixelboost';
+</code></pre>
+<p>Рядом с ассетами должны лежать <code>model.json</code>, <code>model.bin</code>, <code>pixelboost.worker.js</code>,
+<code>libheif.js</code> и <code>libheif.wasm</code>. Декодер libheif загружается только при подаче HEIC.
+Если файлы лежат в другом месте, путь задаётся опцией <code>assetsBaseUrl</code>, а отдельный
+адрес воркера — опцией <code>workerUrl</code>.</p>
+<h2>Класс <code>ImageEnhancer</code></h2>
+<pre><code class="language-ts">new ImageEnhancer(options?: {
+  assetsBaseUrl?: string;   // база ассетов; по умолчанию — рядом со скриптом
+  workerUrl?: string;       // явный URL pixelboost.worker.js (строгий CSP, CDN)
+  maxConcurrency?: number;  // одновременных задач (по умолчанию 2)
+  maxPixels?: number;       // лимит площади входа (по умолчанию 16 700 000)
+  maxInputBytes?: number;   // лимит размера закодированного входа (128 МиБ)
+  taskTimeoutMs?: number;   // лимит времени задачи (30 000; 0 — выключить)
+  disableWorkers?: boolean; // отладка: всё в главном потоке
+  disableWebGL?: boolean;   // отладка: CPU-применение
+  disableSafetyGate?: boolean; // отключить демпфер экстремальных кадров
+  onStatusChange?: (s: TaskSnapshot) =&gt; void;
+})
+</code></pre>
+<p><strong>Safety gate</strong> включён по умолчанию. На почти чёрных, почти белых и
+бесструктурных кадрах предсказание сети недостоверно, поэтому параметры плавно
+сжимаются к тождественной коррекции. Гейт действует при анализе и не трогает
+явные параметры в <code>applyParams</code>.</p>
+<p>Некорректные значения опций дают <strong>синхронную ошибку</strong> (<code>TypeError</code> или
+<code>RangeError</code>). Ничего не приводится «тихо». Лимиты площади и байтов проверяются
+до копий и аллокаций для всех типов источников.</p>
+<h3>Исполнители и CSP</h3>
+<p>Порядок выбора исполнителя: внешний <code>pixelboost.worker.js</code>, затем inline
+blob-воркер, затем главный поток с чанкованием. Под строгим CSP достаточно
+<code>worker-src 'self'</code>, разрешать <code>blob:</code> не требуется. Превышение <code>taskTimeoutMs</code>
+даёт терминальный статус <code>error</code> с понятным сообщением.</p>
+<h3>Основные методы</h3>
+<table>
+<thead>
+<tr>
+<th>Метод</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>createTask(source, opts?) → string</code></td>
+<td><strong>Постановка задачи.</strong> Источник: <code>File | Blob | ArrayBuffer | Uint8Array | ImageData | ImageBitmap | HTMLImageElement | HTMLCanvasElement | string(URL)</code>. Синхронно возвращает id, обработка стартует асинхронно.</td>
+</tr>
+<tr>
+<td><code>getStatus(id) → TaskSnapshot | undefined</code></td>
+<td><strong>Статус задачи</strong>: <code>{ taskId, status, stage, progress, params?, timings?, error?, fileName? }</code>. Возвращается копия, её можно менять безопасно.</td>
+</tr>
+<tr>
+<td><code>cancelTask(id) → boolean</code></td>
+<td><strong>Прерывание.</strong> <code>true</code>, если задача существовала и остановлена. Из очереди — мгновенно, в работе — на ближайшей границе стадии или чанка.</td>
+</tr>
+<tr>
+<td><code>getResult(id) → Promise&lt;EnhanceResult&gt;</code></td>
+<td><strong>Получение готового изображения.</strong> Ожидает завершения. Отклоняется при ошибке (<code>Error</code>) или отмене (<code>CancelledError</code>).</td>
+</tr>
+</tbody>
+</table>
+<p><code>EnhanceResult</code>: <code>{ taskId, blob, width, height, outputType, params, timings }</code>.</p>
+<h3>Статусы, стадия и прогресс</h3>
+<p><code>queued → decoding → analyzing → enhancing → encoding → done</code>.
+Терминальные статусы — <code>done</code>, <code>error</code> и <code>cancelled</code>. <code>progress</code> растёт от 0 до 1.
+Поле <code>stage</code> хранит последнюю достигнутую стадию. После <code>error</code> по нему видно,
+на какой стадии задача упала.</p>
+<p><code>timings</code> (мс): <code>queueMs</code> — ожидание в очереди, <code>decodeMs</code>, <code>analyzeMs</code>,
+<code>applyMs</code>, <code>encodeMs</code> — стадии, <code>pipelineMs</code> — чистое время конвейера,
+<code>totalMs</code> — полное время от <code>createTask</code> до терминального статуса.</p>
+<h3>Событие</h3>
+<pre><code class="language-js">enhancer.addEventListener('taskstatuschange', (e) =&gt; {
+  const { taskId, status, stage, progress, params } = e.detail;
+});
+</code></pre>
+<p>Возникает при каждой смене статуса или прогресса (шаг не меньше 1%). Первое
+событие <code>queued</code> приходит после возврата <code>createTask</code>, поэтому id уже известен
+подписчику. Дублируется колбэками <code>onStatusChange</code> (конструктор) и <code>onProgress</code>
+(опция задачи).</p>
+<h3>Дополнительные методы</h3>
+<table>
+<thead>
+<tr>
+<th>Метод</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>analyze(source) → Promise&lt;EnhanceParams&gt;</code></td>
+<td>Только подбор параметров <code>{brightness, contrast, saturation}</code>. Множители, 1 — без изменений.</td>
+</tr>
+<tr>
+<td><code>applyParams(source, params, opts?) → Promise&lt;EnhanceResult&gt;</code></td>
+<td>Применить заданные параметры без анализа (ручная докрутка).</td>
+</tr>
+<tr>
+<td><code>preload() → Promise&lt;void&gt;</code></td>
+<td>Прогрев: воркер, модель и JIT.</td>
+</tr>
+<tr>
+<td><code>listTasks() → TaskSnapshot[]</code></td>
+<td>Снимки всех неосвобождённых задач.</td>
+</tr>
+<tr>
+<td><code>releaseTask(id) → boolean</code></td>
+<td>Удалить запись завершённой задачи вместе с Blob результата. Освобождает память. <code>false</code>, если задача ещё идёт или не существует.</td>
+</tr>
+<tr>
+<td><code>getDiagnostics() → EnhancerDiagnostics</code></td>
+<td><code>{ execution: 'worker-external' | 'worker-blob' | 'main' | 'none', workersBroken, version }</code>. Показывает, какой исполнитель обслуживает задачи.</td>
+</tr>
+<tr>
+<td><code>dispose()</code></td>
+<td>Остановить воркеры, отклонить незавершённые задачи, удалить все записи.</td>
+</tr>
+</tbody>
+</table>
+<h3>Опции задачи</h3>
+<pre><code class="language-ts">createTask(source, {
+  outputType?: 'auto' | 'image/jpeg' | 'image/png' | 'image/webp', // auto: PNG при альфе или PNG-входе, иначе JPEG
+  quality?: number,     // 0..1, по умолчанию 0.92 (для JPEG/WebP)
+  strength?: number,    // 0..2 — сила коррекции, по умолчанию 1
+  params?: EnhanceParams,   // явные параметры (= applyParams), каждый в [1/3, 3]
+  analyzeOnly?: boolean,    // только анализ (= analyze)
+  signal?: AbortSignal,     // отмена через AbortController
+  fileName?: string,
+  onProgress?: (s: TaskSnapshot) =&gt; void,
+})
+</code></pre>
+<p>Недопустимые <code>outputType</code>, <code>quality</code>, <code>strength</code> или <code>params</code> — синхронная ошибка.</p>
+<h2>Пример: полный цикл с прогрессом и отменой</h2>
+<pre><code class="language-js">const enhancer = new PixelBoost.ImageEnhancer();
+enhancer.addEventListener('taskstatuschange', (e) =&gt; {
+  progressBar.value = e.detail.progress;
+  label.textContent = e.detail.status;
+});
+
+const id = enhancer.createTask(fileInput.files[0]);          // постановка задачи
+cancelBtn.onclick = () =&gt; enhancer.cancelTask(id);           // прерывание по кнопке
+try {
+  const { blob, params, timings } = await enhancer.getResult(id); // готовый результат
+  img.src = URL.createObjectURL(blob);
+  console.log('коррекция:', params, 'время:', timings.totalMs, 'мс');
+} catch (e) {
+  if (e.name === 'CancelledError') console.log('отменено');
+  else console.error(e);
+} finally {
+  enhancer.releaseTask(id);                                  // не копим Blob-результаты
+}
+</code></pre>
+<h2>Замечания</h2>
+<ul>
+<li>Все вычисления локальны, файлы не покидают устройство. EXIF-метаданные в
+  результат не переносятся, ориентация применяется к пикселям.</li>
+<li>Выход — sRGB. Максимальная площадь по умолчанию 16.7 Мпк (по ТЗ гарантируется
+  15 Мпк). Лимит настраивается опцией <code>maxPixels</code> и проверяется до аллокаций.</li>
+<li>HEIC: декодер libheif подгружается отдельным файлом только при необходимости.
+  В Safari используется нативное декодирование.</li>
+<li>Формула коррекции (фиксированный порядок): яркость <code>y = b·x</code>, контраст
+  <code>y = μ + c·(y − μ)</code> с <code>μ = clamp(b·μ₀)</code>, насыщенность <code>y = Y + s·(y − Y)</code>
+  по Rec.601, затем clamp. Здесь <code>μ₀</code> — средняя яркость миниатюры 224×224.</li>
+</ul></main></body></html>

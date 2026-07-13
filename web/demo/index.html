@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelBoost</title>
+<meta name="description" content="Нейросеть подбирает яркость, контраст и цветность прямо в вашем браузере. До 15 Мпк, JPG/PNG/HEIC/BMP, без отправки файлов.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%236366f1'/><text x='32' y='45' font-size='38' font-weight='700' font-family='-apple-system,sans-serif' fill='white' text-anchor='middle'>P</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="brand"><span class="logo">P</span> PixelBoost</div>
+  <div class="nav-links">
+    <a href="./" class="on">Демо</a>
+    <a href="quality_report.html">Отчёт о качестве</a>
+    <a href="TZ.html">Техзадание</a>
+    <a href="API.html">API</a>
+  </div>
+</nav>
+
+<main>
+  <header class="hero">
+    <h1>Фото становятся лучше<br><span class="grad">прямо в браузере</span></h1>
+  </header>
+
+  <section class="scoreboard" aria-label="Контрольные показатели на вашем устройстве">
+    <div class="scoreboard-caption">Контрольные показатели ТЗ — замеряются на вашем устройстве</div>
+    <div class="scorecard" id="scorecard">
+      <div class="score" id="sc-size"><div class="k">Объём кода</div><div class="v num">…<span class="lim">/ 10 МБ</span></div></div>
+      <div class="score" id="sc-avg"><div class="k">Среднее время</div><div class="v num">—<span class="lim">/ 5 с</span></div></div>
+      <div class="score" id="sc-max"><div class="k">Максимальное время</div><div class="v num">—<span class="lim">/ 30 с</span></div></div>
+      <div class="score" id="sc-engine"><div class="k">Движок</div><div class="v">…</div></div>
+      <div class="score" id="sc-ui"><div class="k">Отклик интерфейса</div><div class="v">—<span class="lim">/ 50 мс</span></div></div>
+    </div>
+  </section>
+
+  <section id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Загрузить изображения">
+    <div class="dz-title">Перетащите фото в любое место страницы или <label class="linklike">выберите файлы<input
+      id="file-input" type="file" accept="image/jpeg,image/png,image/bmp,image/heic,image/heif,.heic,.heif,.bmp" multiple hidden></label></div>
+    <div class="dz-hint">JPG, PNG, BMP, HEIC · до 15 Мпк · можно несколько сразу</div>
+  </section>
+
+  <section class="quick-actions" aria-label="Примеры и проверки">
+    <div class="qa-buttons">
+      <button id="btn-samples" class="btn btn-primary">Обработать 7 примеров</button>
+      <button id="btn-perf" class="btn btn-ghost" title="Соберёт коллаж ~15 Мпк и обработает">Стресс-тест 15 Мпк</button>
+    </div>
+    <div class="fmt-row" aria-label="Быстрая проверка форматов">
+      <button class="fmt" data-fmt="jpg">JPG <small>пример</small></button>
+      <button class="fmt" data-fmt="png">PNG+альфа <small>пример</small></button>
+      <button class="fmt" data-fmt="bmp">BMP <small>пример</small></button>
+      <button class="fmt" data-fmt="heic">HEIC <small>пример</small></button>
+    </div>
+  </section>
+
+  <section id="tasks-section" hidden>
+    <div class="tasks-head">
+      <h2>Очередь задач</h2>
+      <div class="stats num" id="session-stats" aria-live="polite"></div>
+    </div>
+    <div id="tasks"></div>
+  </section>
+
+  <section id="viewer" class="viewer" hidden role="dialog" aria-modal="false" aria-labelledby="viewer-title">
+    <div class="viewer-head">
+      <h2 id="viewer-title">Результат</h2>
+      <button class="btn btn-ghost btn-sm" id="viewer-close">Закрыть (Esc)</button>
+    </div>
+    <div class="compare" id="compare" tabindex="0" title="Тяните ползунок; стрелки ←/→ с клавиатуры; двойной клик — переключение"
+         role="slider" aria-label="Граница сравнения до и после" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <img id="img-before" alt="До обработки" draggable="false">
+      <div class="after-clip" id="after-clip"><img id="img-after" alt="После обработки" draggable="false"></div>
+      <div class="divider" id="divider"><div class="divider-handle" aria-hidden="true"></div></div>
+      <div class="compare-label label-before">До</div>
+      <div class="compare-label label-after">После</div>
+    </div>
+    <div class="viewer-controls">
+      <div class="params" id="params-readout"></div>
+      <div class="presets" id="presets">
+        <span class="lbl">Пресеты:</span>
+        <button class="preset active" data-preset="auto">Авто (ИИ)</button>
+        <button class="preset" data-preset="soft">Деликатно</button>
+        <button class="preset" data-preset="strong">Выразительно</button>
+        <button class="preset" data-preset="vivid">Сочные цвета</button>
+      </div>
+      <div class="sliders">
+        <div class="sl"><label for="sl-b">Яркость</label><input type="range" id="sl-b" min="0.5" max="2" step="0.01" value="1"><output id="ov-b">×1.00</output></div>
+        <div class="sl"><label for="sl-c">Контраст</label><input type="range" id="sl-c" min="0.5" max="2.6" step="0.01" value="1"><output id="ov-c">×1.00</output></div>
+        <div class="sl"><label for="sl-s">Цветность</label><input type="range" id="sl-s" min="0.4" max="2.6" step="0.01" value="1"><output id="ov-s">×1.00</output></div>
+      </div>
+      <div class="viewer-foot">
+        <div class="timings num" id="timings-readout"></div>
+        <div class="viewer-actions">
+          <button class="btn btn-sm" id="btn-reset">Сбросить к ИИ</button>
+          <button class="btn btn-primary btn-sm" id="btn-download">Скачать результат</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="drop-overlay">Отпустите файлы, чтобы начать обработку</div>
+<div id="task-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+
+<script src="pixelboost.umd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

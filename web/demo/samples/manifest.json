@@ -1,0 +1,11 @@
+{
+ "files": [
+  "sample_1_dark.jpg",
+  "sample_2_flat.jpg",
+  "sample_3_faded.jpg",
+  "sample_4_overexposed.jpg",
+  "sample_5_mixed.bmp",
+  "sample_6_heic.heic",
+  "sample_7_alpha.png"
+ ]
+}
